@@ -1,0 +1,15 @@
+{
+  "name": "pi-sample",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pi-review": "./bin/pi-review.mjs"
+  },
+  "scripts": {
+    "review": "node ./bin/pi-review.mjs"
+  },
+  "dependencies": {
+    "@mariozechner/pi-coding-agent": "^0.71.0"
+  }
+}

@@ -1,40 +1,70 @@
 # pi-sample
 
-`pi` Coding Agent SDK を使って `git diff` をレビューするだけの最小 CLI です。
+Pi Coding Agent SDK を使って、OpenAI モデルで並列コードレビューを実行し、最終的に `difit` 用のコメントを生成する TypeScript CLI です。
 
 ## Setup
 
 ```bash
 npm install
+export OPENAI_API_KEY=sk-...
 ```
-
-`pi` 側の認証または利用するモデルの API キー設定は事前に済ませてください。
 
 ## Usage
 
-```bash
-npm run review
-```
-
-または CLI として使うなら:
-
-```bash
-npm link
-cd /path/to/your/git/repo
-pi-review
-```
-
-別の Git リポジトリを引数で指定することもできます。
+デフォルトでは 3 並列 reviewer と 1 merge agent を使います。
 
 ```bash
 npm run review -- /path/to/your/git/repo
+```
+
+CLI として使うなら:
+
+```bash
+npm link
 pi-review /path/to/your/git/repo
 ```
 
-このスクリプトは以下を行います。
+オプション:
 
-1. `git diff --cached` と `git diff` を取得する
-2. 差分を 1 つのレビュー用プロンプトにまとめる
-3. `pi` SDK の `createAgentSession()` でレビュー結果を標準出力に流す
+```bash
+pi-review /path/to/repo --base main -n 5 --model gpt-5.5 --merge-model gpt-5.4
+```
 
-差分がない場合、または Git リポジトリでない場合はエラー終了します。
+## Output
+
+標準出力には、`difit` を起動するコマンド 1 行だけを出します。
+
+```bash
+bash /tmp/pi-review/20260501193000/my-repo/run-difit.sh
+```
+
+この temp directory には以下が入ります。
+
+1. 各 reviewer の raw 出力と parsed JSON
+2. merge agent の raw 出力と merged JSON
+3. `merged-comments.json`
+4. `run-difit.sh`
+5. `metadata.json`
+
+`run-difit.sh` は内部で `difit HEAD <base> --merge-base --comment '<JSON array>'` を実行します。`--base` を指定しない場合は `main` を使います。`difit` の `--comment` は単一 object だけでなく JSON array も受け付けます。コメント type は `thread` と `reply` があり、同一コメントの再 import はスキップされます。citeturn0search3
+
+## Debug
+
+compact な JSONL event log:
+
+```bash
+PI_REVIEW_DEBUG_LOG=./pi-review.debug.jsonl npm run review -- /path/to/repo
+```
+
+raw event が必要な場合:
+
+```bash
+PI_REVIEW_DEBUG_LOG=./pi-review.debug.jsonl PI_REVIEW_DEBUG_RAW=1 npm run review -- /path/to/repo
+```
+
+## Notes
+
+1. reviewer agent は `read`, `bash`, `grep`, `find`, `ls` を使って `git status` と `git diff`、関連ファイルの確認を行います。
+2. branch diff は `git diff --merge-base <base> HEAD` を前提にしています。
+3. reviewer の出力形式は difit 互換の JSON コメント配列です。
+4. merge agent は reviewer 結果を統合し、重複を潰した最終コメント配列を返します。

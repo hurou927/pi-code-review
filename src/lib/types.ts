@@ -63,6 +63,8 @@ export const MERGE_STRUCTURED_OUTPUT_SCHEMA = Type.Object({
 export type ReviewerStructuredOutput = Static<typeof REVIEWER_STRUCTURED_OUTPUT_SCHEMA>;
 export type MergeStructuredOutput = Static<typeof MERGE_STRUCTURED_OUTPUT_SCHEMA>;
 export type StructuredPayload = ReviewerStructuredOutput | MergeStructuredOutput;
+export const MAX_REVIEWER_COMMENTS = 12;
+export const MAX_MERGED_COMMENTS = 20;
 
 export const REVIEWER_LENSES = [
   "正確性と回帰リスク",

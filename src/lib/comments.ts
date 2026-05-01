@@ -1,5 +1,20 @@
 import path from "node:path";
 import type { DiffComment, StructuredPayload } from "./types.js";
+import { MAX_MERGED_COMMENTS } from "./types.js";
+
+function normalizeRelativeFilePath(filePath: string): string {
+  const normalized = path.posix.normalize(filePath.replaceAll("\\", "/"));
+  const segments = normalized.split("/");
+  if (
+    normalized === "." ||
+    normalized.startsWith("../") ||
+    segments.includes("..") ||
+    normalized.startsWith("/")
+  ) {
+    throw new Error("filePath must stay within the repository root");
+  }
+  return normalized;
+}
 
 export function normalizeComment(input: unknown): DiffComment {
   if (!input || typeof input !== "object") {
@@ -40,7 +55,7 @@ export function normalizeComment(input: unknown): DiffComment {
 
   return {
     type,
-    filePath: filePath.replaceAll("\\", "/"),
+    filePath: normalizeRelativeFilePath(filePath),
     position: {
       side,
       line: lineNumber,
@@ -86,4 +101,14 @@ export function commentsFromStructuredPayload(payload: StructuredPayload | undef
     throw new Error("Structured output tool did not return comments");
   }
   return dedupeComments(payload.comments.map(normalizeComment));
+}
+
+export function selectMergedThreadComments(comments: DiffComment[]): DiffComment[] {
+  const invalidComment = comments.find(
+    (comment) => comment.type !== "thread" || comment.position.side !== "new",
+  );
+  if (invalidComment) {
+    throw new Error("Merged comments must contain only thread/new entries");
+  }
+  return dedupeComments(comments).slice(0, MAX_MERGED_COMMENTS);
 }

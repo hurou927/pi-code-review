@@ -3,13 +3,13 @@
 import { AuthStorage, ModelRegistry } from "@mariozechner/pi-coding-agent";
 import { runAgentSession } from "./lib/agent-runner.js";
 import { parseArgs } from "./lib/cli.js";
-import { commentsFromStructuredPayload, dedupeComments } from "./lib/comments.js";
+import { commentsFromStructuredPayload, dedupeComments, selectMergedThreadComments } from "./lib/comments.js";
 import { createDifitCommandArtifacts, writeJson, writeText } from "./lib/files.js";
 import { createDebugWriter, log, stepLog } from "./lib/logging.js";
 import { buildMergePrompt, buildReviewerPrompt, getReviewerLens } from "./lib/prompts.js";
 import { createOutputDir, ensureGitRepository, getTargetCwd, resolveOpenAIModel } from "./lib/repo.js";
 import { createMergeStructuredTool, createReviewerStructuredTool } from "./lib/structured-tools.js";
-import { REVIEW_TOOLS, type ReviewerResult } from "./lib/types.js";
+import { MAX_MERGED_COMMENTS, REVIEW_TOOLS, type ReviewerResult } from "./lib/types.js";
 
 async function runReviewer(params: {
   reviewerId: number;
@@ -89,8 +89,8 @@ async function runMergeAgent(params: {
   writeText(rawPath, runResult.text);
 
   try {
-    const mergedComments = commentsFromStructuredPayload(runResult.structuredPayload).filter(
-      (comment) => comment.type === "thread" && comment.position.side === "new",
+    const mergedComments = selectMergedThreadComments(
+      commentsFromStructuredPayload(runResult.structuredPayload),
     );
     writeJson(`${outputDir}/merge.comments.json`, mergedComments);
     return dedupeComments(mergedComments);
@@ -103,7 +103,7 @@ async function runMergeAgent(params: {
           (comment) => comment.type === "thread" && comment.position.side === "new",
         ),
       ),
-    );
+    ).slice(0, MAX_MERGED_COMMENTS);
     writeJson(`${outputDir}/merge.comments.json`, fallback);
     return fallback;
   }

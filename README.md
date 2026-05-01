@@ -46,7 +46,7 @@ bash /tmp/pi-review/20260501193000/my-repo/run-difit.sh
 4. `run-difit.sh`
 5. `metadata.json`
 
-`run-difit.sh` は内部で `difit HEAD <base> --merge-base --comment '<JSON array>'` を実行します。`--base` を指定しない場合は `main` を使います。`difit` の `--comment` は単一 object だけでなく JSON array も受け付けます。コメント type は `thread` と `reply` があり、同一コメントの再 import はスキップされます。citeturn0search3
+`run-difit.sh` は内部で `difit HEAD <base> --merge-base --comment '<JSON array>'` を実行します。`--base` を指定しない場合は `main` を使います。`difit` の `--comment` は単一 object だけでなく JSON array も受け付けます。コメント type は `thread` と `reply` があり、同一コメントの再 import はスキップされます。
 
 ## Debug
 

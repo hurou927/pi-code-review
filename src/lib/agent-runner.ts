@@ -7,7 +7,7 @@ import {
   SessionManager,
 } from "@mariozechner/pi-coding-agent";
 import { sessionLog } from "./logging.js";
-import type { AgentRunResult, DebugWriter, StructuredPayload } from "./types.js";
+import type { AgentRunResult, DebugWriter, ReviewPayload } from "./types.js";
 
 export async function runAgentSession(params: {
   sessionLabel: string;
@@ -60,7 +60,7 @@ export async function runAgentSession(params: {
 
   let text = "";
   let sawToolExecution = false;
-  let structuredPayload: StructuredPayload | undefined;
+  let structuredPayload: ReviewPayload | undefined;
 
   session.subscribe((event: any) => {
     debugWriter?.({
@@ -82,7 +82,7 @@ export async function runAgentSession(params: {
       case "tool_execution_end":
         sessionLog(sessionLabel, `tool end: ${event.toolName} (${event.isError ? "error" : "ok"})`);
         if (!event.isError && structuredToolName && event.toolName === structuredToolName) {
-          structuredPayload = event.result?.details as StructuredPayload | undefined;
+          structuredPayload = event.result?.details as ReviewPayload | undefined;
         }
         break;
       case "message_update":

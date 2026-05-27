@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { randomUUID } from "node:crypto";
 import type { Model } from "@mariozechner/pi-ai";
 import { ModelRegistry } from "@mariozechner/pi-coding-agent";
 
@@ -14,7 +15,7 @@ function sanitizePathPart(value: string): string {
 }
 
 function formatTimestamp(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
+  const pad = (value: number, width = 2) => String(value).padStart(width, "0");
   return [
     date.getFullYear(),
     pad(date.getMonth() + 1),
@@ -22,6 +23,7 @@ function formatTimestamp(date: Date): string {
     pad(date.getHours()),
     pad(date.getMinutes()),
     pad(date.getSeconds()),
+    pad(date.getMilliseconds(), 3),
   ].join("");
 }
 
@@ -70,8 +72,14 @@ export function resolveOpenAIModel(modelRegistry: ModelRegistry, modelId: string
 
 export function createOutputDir(tmpRoot: string, repoRoot: string): string {
   const repoName = sanitizePathPart(path.basename(repoRoot) || "repo");
-  const outputDir = path.join(path.resolve(tmpRoot), formatTimestamp(new Date()), repoName);
-  mkdirSync(outputDir, { recursive: true });
-  mkdirSync(path.join(outputDir, "reviews"), { recursive: true });
+  const runDir = path.join(
+    path.resolve(tmpRoot),
+    `${formatTimestamp(new Date())}-${randomUUID().slice(0, 8)}`,
+  );
+  mkdirSync(path.resolve(tmpRoot), { recursive: true });
+  mkdirSync(runDir);
+  const outputDir = path.join(runDir, repoName);
+  mkdirSync(outputDir);
+  mkdirSync(path.join(outputDir, "reviews"));
   return outputDir;
 }

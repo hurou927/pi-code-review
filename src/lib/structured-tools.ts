@@ -1,23 +1,20 @@
 import { defineTool } from "@mariozechner/pi-coding-agent";
-import {
-  MERGE_STRUCTURED_OUTPUT_SCHEMA,
-  REVIEWER_STRUCTURED_OUTPUT_SCHEMA,
-} from "./types.js";
+import type { TSchema } from "typebox";
 
-export function createReviewerStructuredTool() {
+export function createReviewerStructuredTool(parameters: TSchema) {
   return defineTool({
-    name: "emit_review_comments",
-    label: "Emit Review Comments",
-    description: "Return the final structured review comments for this reviewer.",
-    promptSnippet: "Emit final review comments as a terminating tool call",
+    name: "emit_review_payload",
+    label: "Emit Review Payload",
+    description: "Return the final structured review payload for this reviewer.",
+    promptSnippet: "Emit the final structured review payload as a terminating tool call",
     promptGuidelines: [
-      "Use emit_review_comments as the final action after collecting enough evidence.",
-      "emit_review_comments must be the final step for this review turn.",
+      "Use emit_review_payload as the final action after collecting enough evidence.",
+      "emit_review_payload must be the final step for this review turn.",
     ],
-    parameters: REVIEWER_STRUCTURED_OUTPUT_SCHEMA,
+    parameters,
     async execute(_toolCallId, params) {
       return {
-        content: [{ type: "text", text: `Stored ${params.comments.length} review comments.` }],
+        content: [{ type: "text", text: "Stored structured reviewer payload." }],
         details: params,
         terminate: true,
       };
@@ -25,20 +22,20 @@ export function createReviewerStructuredTool() {
   });
 }
 
-export function createMergeStructuredTool() {
+export function createMergeStructuredTool(parameters: TSchema) {
   return defineTool({
-    name: "emit_merged_comments",
-    label: "Emit Merged Comments",
-    description: "Return the final merged difit comments.",
-    promptSnippet: "Emit final merged comments as a terminating tool call",
+    name: "emit_merged_payload",
+    label: "Emit Merged Payload",
+    description: "Return the final merged review payload.",
+    promptSnippet: "Emit the final merged payload as a terminating tool call",
     promptGuidelines: [
-      "Use emit_merged_comments as the final action after merging reviewer comments.",
-      "emit_merged_comments must be the final step for this merge turn.",
+      "Use emit_merged_payload as the final action after merging reviewer outputs.",
+      "emit_merged_payload must be the final step for this merge turn.",
     ],
-    parameters: MERGE_STRUCTURED_OUTPUT_SCHEMA,
+    parameters,
     async execute(_toolCallId, params) {
       return {
-        content: [{ type: "text", text: `Stored ${params.comments.length} merged comments.` }],
+        content: [{ type: "text", text: "Stored structured merged payload." }],
         details: params,
         terminate: true,
       };

@@ -1,58 +1,116 @@
-import type { ReviewerResult } from "./types.js";
-import { REVIEWER_LENSES } from "./types.js";
+import type {
+  PerspectiveDefinition,
+  ReviewDocument,
+  ReviewPayload,
+  ReviewerResult,
+} from "./types.js";
+import { readPromptTemplate } from "./review-config.js";
 
-export function getReviewerLens(index: number): string {
-  return REVIEWER_LENSES[index % REVIEWER_LENSES.length];
-}
+function renderDocumentContext(document: ReviewDocument | undefined): string | null {
+  if (!document) {
+    return null;
+  }
 
-export function buildReviewerPrompt(
-  reviewerId: number,
-  totalReviewers: number,
-  lens: string,
-  baseRef: string,
-): string {
+  if (document.source === "url") {
+    return [
+      "参考ドキュメント:",
+      `- URL: ${document.label}`,
+      "- 必要なら bash で内容を確認してください。",
+    ].join("\n");
+  }
+
+  const trimmed = document.content.trim();
+  const excerpt = trimmed.length > 12000 ? `${trimmed.slice(0, 12000)}\n... (truncated)` : trimmed;
   return [
-    `あなたは独立したコードレビュアー reviewer-${reviewerId}/${totalReviewers} です。`,
-    `今回の重点観点: ${lens}`,
-    `比較対象の base ref は ${baseRef} です。branch diff は three-dot diff で扱ってください。`,
-    "bash / read / grep / find / ls を必ず使って確認してください。",
-    `最初に \`git status --short\`、\`git diff --merge-base ${baseRef} HEAD --no-ext-diff --patch --submodule=diff\` を実行してください。`,
-    "必要に応じて関連する実装、呼び出し元、参照先、設定、テストを読んでください。",
-    "レビュー対象はバグ、仕様逸脱、回帰、セキュリティ問題、欠けているテストです。",
-    "diff に存在する行へ紐づけられる指摘だけを返してください。位置が特定できない指摘は捨ててください。",
-    "最終回答はテキストではなく `emit_review_comments` ツールを最後に呼び出してください。",
-    "ルール:",
-    "- filePath はリポジトリルートからの相対パス",
-    "- position.side は必ず `new`",
-    "- position.line は diff の新しい行番号",
-    "- body は日本語。2〜4行程度で簡潔に",
-    "- 同じ指摘は重複させない",
-    "- 件数は最大 12 件",
-    "- 問題がなければ comments を空配列にする",
+    "参考ドキュメント:",
+    `- source: ${document.label}`,
+    "```text",
+    excerpt,
+    "```",
   ].join("\n");
 }
 
-export function buildMergePrompt(reviewerResults: ReviewerResult[]): string {
-  const mergeInput = reviewerResults.map((result) => ({
-    reviewerId: result.reviewerId,
-    lens: result.lens,
-    comments: result.comments,
+function renderChecks(perspective: PerspectiveDefinition): string {
+  return perspective.checks.map((check) => `- ${check.id}: ${check.title}`).join("\n");
+}
+
+export function buildReviewerPrompt(params: {
+  reviewerId: number;
+  perspective: PerspectiveDefinition;
+  baseRef: string;
+  document?: ReviewDocument;
+  outputDir: string;
+}): string {
+  const { reviewerId, perspective, baseRef, document, outputDir } = params;
+  const sections = [
+    `reviewer id: reviewer-${reviewerId}`,
+    `観点: ${perspective.id} (${perspective.title})`,
+    `出力ディレクトリ: ${outputDir}`,
+    `base ref: ${baseRef}`,
+    readPromptTemplate("review-prompt.md"),
+    readPromptTemplate("common-prompt.md"),
+    [
+      "この観点で必ず埋める check:",
+      renderChecks(perspective),
+      "",
+      `この観点の重点事項: ${perspective.prompt}`,
+      `最初に \`git status --short\`、\`git diff --merge-base ${baseRef} HEAD --no-ext-diff --patch --submodule=diff\` を実行してください。`,
+      "最後は `emit_review_payload` ツールを呼び出してください。",
+      "findings の sourcePerspective には必ずこの観点 ID だけを入れてください。",
+      "summaryPoints は 1〜5 件で、この観点で見た論点に絞ってください。",
+    ].join("\n"),
+    renderDocumentContext(document),
+  ];
+
+  return sections.filter((section): section is string => Boolean(section && section.trim())).join("\n\n");
+}
+
+export function buildMergePrompt(params: {
+  reviewerResults: ReviewerResult[];
+  perspectives: PerspectiveDefinition[];
+  document?: ReviewDocument;
+  outputDir: string;
+}): string {
+  const { reviewerResults, perspectives, document, outputDir } = params;
+  const reviewerOutputs = reviewerResults.map((result) =>
+    [
+      `## ${result.perspectiveId} run ${result.runIndex}`,
+      `sessionId: ${result.sessionId}`,
+      "```json",
+      JSON.stringify(result.payload, null, 2),
+      "```",
+    ].join("\n"),
+  );
+
+  const activeChecks = perspectives.map((perspective) =>
+    [`### ${perspective.id} (${perspective.title})`, renderChecks(perspective)].join("\n"),
+  );
+
+  const sections = [
+    `merge output dir: ${outputDir}`,
+    `対象観点: ${perspectives.map((perspective) => perspective.id).join(", ")}`,
+    readPromptTemplate("merge-prompt.md"),
+    readPromptTemplate("common-prompt.md"),
+    ["統合対象の check 一覧:", ...activeChecks].join("\n\n"),
+    renderDocumentContext(document),
+    "# reviewer outputs\n\n" + reviewerOutputs.join("\n\n"),
+  ];
+
+  return sections.filter((section): section is string => Boolean(section && section.trim())).join("\n\n");
+}
+
+export function summarizeMergeInput(reviewerResults: ReviewerResult[]): Array<{
+  perspectiveId: string;
+  runIndex: number;
+  findings: number;
+  recommendation: ReviewPayload["mergeRecommendation"];
+}> {
+  return reviewerResults.map((result) => ({
+    perspectiveId: result.perspectiveId,
+    runIndex: result.runIndex,
+    findings:
+      Object.values(result.payload.checks).reduce((count, check) => count + check.findings.length, 0) +
+      result.payload.additionalFindings.length,
+    recommendation: result.payload.mergeRecommendation,
   }));
-
-  return [
-    "あなたはコードレビュー結果を統合する merge agent です。",
-    "以下の reviewer ごとのコメント候補をマージし、difit に投入する最終コメント配列を作ってください。",
-    "最終回答はテキストではなく `emit_merged_comments` ツールを最後に呼び出してください。",
-    "ルール:",
-    "- 意味的に同じ指摘は 1 つに統合する",
-    "- filePath / line / side は reviewer 入力に存在する値だけを使い、勝手に新しい位置を作らない",
-    "- position.side は `new` だけを使う",
-    "- 同じ filePath と line に複数の論点があるときは 1 コメントへ統合してよい",
-    "- body は日本語で簡潔に。重要度の高いものを優先する",
-    "- type は `thread` だけを使う",
-    "- 最終件数は最大 20 件",
-    "- コメントがなければ comments を空配列にする",
-    "",
-    JSON.stringify(mergeInput, null, 2),
-  ].join("\n");
 }

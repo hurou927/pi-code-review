@@ -8,6 +8,7 @@ export function parseArgs(argv: string[]): CliOptions {
   const defaultModelId = process.env.PI_REVIEW_MODEL ?? "gpt-5.4";
   const defaultMergeModelId = process.env.PI_REVIEW_MERGE_MODEL ?? defaultModelId;
   const defaultTmpRoot = process.env.PI_REVIEW_TMP_ROOT ?? path.join(os.tmpdir(), "pi-review");
+  const defaultPerspectives = process.env.PI_REVIEW_PERSPECTIVES ?? "";
 
   const program = new Command();
   program
@@ -15,7 +16,7 @@ export function parseArgs(argv: string[]): CliOptions {
     .argument("[repoPath]", "Git repository path to review")
     .option(
       "-n, --parallel <count>",
-      "number of parallel review agents",
+      "maximum number of concurrent review agents",
       (value: string) => Number.parseInt(value, 10),
       3,
     )
@@ -23,6 +24,12 @@ export function parseArgs(argv: string[]): CliOptions {
     .option("--model <id>", "OpenAI model id for reviewers", defaultModelId)
     .option("--merge-model <id>", "OpenAI model id for the merge agent", defaultMergeModelId)
     .option("--tmp-dir <path>", "temp root for outputs", defaultTmpRoot)
+    .option(
+      "--perspectives <ids>",
+      "comma-separated perspective ids; default is all configured perspectives",
+      defaultPerspectives,
+    )
+    .option("--doc <pathOrUrl>", "optional design doc path or URL to include in prompts")
     .addHelpText(
       "after",
       [
@@ -33,6 +40,7 @@ export function parseArgs(argv: string[]): CliOptions {
         "  PI_REVIEW_MODEL           Default reviewer model override",
         "  PI_REVIEW_MERGE_MODEL     Default merge model override",
         "  PI_REVIEW_TMP_ROOT        Default temp output root",
+        "  PI_REVIEW_PERSPECTIVES    Default perspective id list (comma-separated)",
         "  PI_REVIEW_DEBUG_LOG       Optional compact JSONL debug log path",
         "  PI_REVIEW_DEBUG_RAW=1     Write raw event payloads instead of compact summaries",
       ].join("\n"),
@@ -45,6 +53,8 @@ export function parseArgs(argv: string[]): CliOptions {
     model: string;
     mergeModel: string;
     tmpDir: string;
+    perspectives: string;
+    doc?: string;
   }>();
   const [repoPath] = program.processedArgs as [string | undefined];
 
@@ -55,6 +65,11 @@ export function parseArgs(argv: string[]): CliOptions {
     modelId: parsed.model,
     mergeModelId: parsed.mergeModel,
     tmpRoot: path.resolve(parsed.tmpDir),
+    perspectives: parsed.perspectives
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+    docPathOrUrl: parsed.doc?.trim() || undefined,
   };
 
   if (!Number.isInteger(options.parallel) || options.parallel < 1) {

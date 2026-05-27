@@ -1,0 +1,68 @@
+{
+  "perspectives": [
+    {
+      "id": "correctness",
+      "title": "正確性と回帰リスク",
+      "runs": 1,
+      "prompt": "仕様や既存挙動を壊す変更、境界条件の取りこぼし、参照先との整合性を重点的に見る。",
+      "checks": [
+        {
+          "id": "correctness-behavior",
+          "title": "変更が既存仕様や期待挙動を壊していないか"
+        },
+        {
+          "id": "correctness-diff-lines",
+          "title": "指摘が diff 上の具体的な新規行へ結びついているか"
+        }
+      ]
+    },
+    {
+      "id": "resilience",
+      "title": "エッジケースと障害時の挙動",
+      "runs": 1,
+      "prompt": "入力欠損、空データ、失敗時フォールバック、エラー報告の妥当性を重点的に見る。",
+      "checks": [
+        {
+          "id": "resilience-failure-paths",
+          "title": "失敗時や異常系の扱いが安全か"
+        },
+        {
+          "id": "resilience-inputs",
+          "title": "入力や環境差分に対する扱いが十分か"
+        }
+      ]
+    },
+    {
+      "id": "testing",
+      "title": "テスト不足と仕様の穴",
+      "runs": 1,
+      "prompt": "変更内容に対して必要なテスト、手動確認ポイント、仕様の抜け漏れを重点的に見る。",
+      "checks": [
+        {
+          "id": "testing-coverage",
+          "title": "変更に見合うテストや確認観点が揃っているか"
+        },
+        {
+          "id": "testing-spec-gaps",
+          "title": "仕様やレビュー観点に抜けがないか"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "title": "セキュリティと権限境界",
+      "runs": 1,
+      "prompt": "権限境界、入力検証、機密情報の扱い、危険なコマンドやファイル操作を重点的に見る。",
+      "checks": [
+        {
+          "id": "security-boundaries",
+          "title": "権限境界や安全性を損なっていないか"
+        },
+        {
+          "id": "security-data",
+          "title": "機密情報や危険な入力の扱いが妥当か"
+        }
+      ]
+    }
+  ]
+}

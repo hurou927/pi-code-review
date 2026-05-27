@@ -1,8 +1,10 @@
-import { Type, type Static } from "typebox";
-
 export type ToolName = "read" | "bash" | "grep" | "find" | "ls";
 export type DiffCommentType = "thread" | "reply";
 export type DiffSide = "new" | "old";
+export type CheckStatus = "ok" | "finding" | "na";
+export type FindingSource = "spec" | "code";
+export type MergeRecommendation = "approve" | "comment" | "request_changes";
+export type FindingPriority = 0 | 1 | 2 | 3;
 
 export interface DiffComment {
   type: DiffCommentType;
@@ -14,6 +16,58 @@ export interface DiffComment {
   body: string;
 }
 
+export interface ReviewFinding {
+  id: string;
+  title: string;
+  body: string;
+  priority: FindingPriority;
+  source: FindingSource;
+  sourcePerspective: string[];
+  codeLocation: {
+    filePath: string;
+    line: number;
+    side: DiffSide;
+  };
+}
+
+export interface ReviewCheckResult {
+  status: CheckStatus;
+  note: string;
+  findings: ReviewFinding[];
+}
+
+export interface ReviewPayload {
+  perspectiveIds: string[];
+  checks: Record<string, ReviewCheckResult>;
+  additionalFindings: ReviewFinding[];
+  mergeRecommendation: MergeRecommendation;
+  verdictReason: string;
+  summaryPoints: string[];
+}
+
+export interface CheckDefinition {
+  id: string;
+  title: string;
+}
+
+export interface PerspectiveDefinition {
+  id: string;
+  title: string;
+  prompt: string;
+  runs: number;
+  checks: CheckDefinition[];
+}
+
+export interface ReviewConfiguration {
+  perspectives: PerspectiveDefinition[];
+}
+
+export interface ReviewDocument {
+  source: "file" | "url";
+  label: string;
+  content: string;
+}
+
 export interface CliOptions {
   repoPath?: string;
   parallel: number;
@@ -21,56 +75,49 @@ export interface CliOptions {
   modelId: string;
   mergeModelId: string;
   tmpRoot: string;
+  perspectives: string[];
+  docPathOrUrl?: string;
 }
 
 export interface AgentRunResult {
   sessionId: string;
   text: string;
   sawToolExecution: boolean;
-  structuredPayload?: StructuredPayload;
+  structuredPayload?: ReviewPayload;
 }
 
 export interface ReviewerResult {
   reviewerId: number;
-  lens: string;
+  perspectiveId: string;
+  perspectiveTitle: string;
+  runIndex: number;
   sessionId: string;
   rawText: string;
+  payload: ReviewPayload;
   comments: DiffComment[];
+}
+
+export interface PerspectiveCoverage {
+  perspectiveId: string;
+  perspectiveTitle: string;
+  requestedRuns: number;
+  successfulRuns: number;
+}
+
+export interface ReviewReport {
+  summaryMd: string;
+  findings: Array<{
+    path: string;
+    line: number;
+    bodyMd: string;
+  }>;
+  coverage: PerspectiveCoverage[];
 }
 
 export type DebugWriter = ((entry: Record<string, unknown>) => void) | null;
 
 export const REVIEW_TOOLS: ToolName[] = ["read", "bash", "grep", "find", "ls"];
-
-export const REVIEW_COMMENT_SCHEMA = Type.Object({
-  type: Type.Union([Type.Literal("thread"), Type.Literal("reply")]),
-  filePath: Type.String({ minLength: 1 }),
-  position: Type.Object({
-    side: Type.Union([Type.Literal("new"), Type.Literal("old")]),
-    line: Type.Integer({ minimum: 1 }),
-  }),
-  body: Type.String({ minLength: 1 }),
-});
-
-export const REVIEWER_STRUCTURED_OUTPUT_SCHEMA = Type.Object({
-  comments: Type.Array(REVIEW_COMMENT_SCHEMA, { maxItems: 12 }),
-});
-
-export const MERGE_STRUCTURED_OUTPUT_SCHEMA = Type.Object({
-  comments: Type.Array(REVIEW_COMMENT_SCHEMA, { maxItems: 20 }),
-});
-
-export type ReviewerStructuredOutput = Static<typeof REVIEWER_STRUCTURED_OUTPUT_SCHEMA>;
-export type MergeStructuredOutput = Static<typeof MERGE_STRUCTURED_OUTPUT_SCHEMA>;
-export type StructuredPayload = ReviewerStructuredOutput | MergeStructuredOutput;
-export const MAX_REVIEWER_COMMENTS = 12;
+export const MAX_SUMMARY_POINTS = 6;
+export const MAX_FINDINGS_PER_CHECK = 8;
+export const MAX_REVIEWER_FINDINGS = 12;
 export const MAX_MERGED_COMMENTS = 20;
-
-export const REVIEWER_LENSES = [
-  "正確性と回帰リスク",
-  "エッジケースと障害時の挙動",
-  "テスト不足と仕様の穴",
-  "状態管理とデータ整合性",
-  "セキュリティと権限境界",
-  "性能とスケーラビリティ",
-];

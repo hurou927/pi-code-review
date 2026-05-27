@@ -1,6 +1,6 @@
 # pi-sample
 
-Pi Coding Agent SDK を使って、OpenAI モデルで並列コードレビューを実行し、最終的に `difit` 用のコメントを生成する TypeScript CLI です。
+Pi Coding Agent SDK を使って、OpenAI モデルで観点別コードレビューを並列実行し、最終的に `difit` 用コメントと人間向けレビューサマリを生成する TypeScript CLI です。
 
 ## Setup
 
@@ -11,7 +11,7 @@ export OPENAI_API_KEY=sk-...
 
 ## Usage
 
-デフォルトでは 3 並列 reviewer と 1 merge agent を使います。
+デフォルトでは `.pi-review/perspectives.json` に定義した観点をすべて実行し、`-n/--parallel` で同時実行数だけを制御します。
 
 ```bash
 npm run review -- /path/to/your/git/repo
@@ -27,24 +27,41 @@ pi-review /path/to/your/git/repo
 オプション:
 
 ```bash
-pi-review /path/to/repo --base main -n 5 --model gpt-5.5 --merge-model gpt-5.4
+pi-review /path/to/repo \
+  --base main \
+  -n 4 \
+  --perspectives correctness,testing \
+  --doc ./docs/spec.md \
+  --model gpt-5.5 \
+  --merge-model gpt-5.4
 ```
+
+主なオプション:
+
+- `-n, --parallel`: reviewer の最大同時実行数
+- `--perspectives`: 実行する観点 ID をカンマ区切りで指定
+- `--doc`: 設計書のローカルパスまたは URL を prompt に追加
+- `--base`: `git diff --merge-base <base> HEAD` の比較対象
+
+観点定義、check ID、共通 prompt は `.pi-review/` 配下で管理します。
 
 ## Output
 
 標準出力には、`difit` を起動するコマンド 1 行だけを出します。
 
 ```bash
-bash /tmp/pi-review/20260501193000/my-repo/run-difit.sh
+bash /tmp/pi-review/20260501193000012-ab12cd34/my-repo/run-difit.sh
 ```
 
 この temp directory には以下が入ります。
 
-1. 各 reviewer の raw 出力と parsed JSON
-2. merge agent の raw 出力と merged JSON
-3. `merged-comments.json`
-4. `run-difit.sh`
-5. `metadata.json`
+1. 各 reviewer の raw 出力と parsed JSON (`reviews/*.raw.txt`, `reviews/*.review.json`)
+2. merge agent の raw 出力 (`merge.raw.txt`)
+3. 統合済み review payload (`merged-review.json`)
+4. difit 用コメント (`merged-comments.json`, `merge.comments.json`)
+5. 人間向けサマリ (`summary.md`, `review-report.json`)
+6. `run-difit.sh`
+7. `metadata.json`
 
 `run-difit.sh` は内部で `difit HEAD <base> --merge-base --comment '<JSON array>'` を実行します。`--base` を指定しない場合は `main` を使います。`difit` の `--comment` は単一 object だけでなく JSON array も受け付けます。コメント type は `thread` と `reply` があり、同一コメントの再 import はスキップされます。
 
@@ -66,5 +83,6 @@ PI_REVIEW_DEBUG_LOG=./pi-review.debug.jsonl PI_REVIEW_DEBUG_RAW=1 npm run review
 
 1. reviewer agent は `read`, `bash`, `grep`, `find`, `ls` を使って `git status` と `git diff`、関連ファイルの確認を行います。
 2. branch diff は `git diff --merge-base <base> HEAD` を前提にしています。
-3. reviewer の出力形式は difit 互換の JSON コメント配列です。
-4. merge agent は reviewer 結果を統合し、重複を潰した最終コメント配列を返します。
+3. reviewer / merge agent の内部出力は `checks`, `findings`, `mergeRecommendation`, `summaryPoints` を含む structured payload です。
+4. merge 後に deterministic な rule layer を通し、findings の priority に応じて verdict を補正します。
+5. `difit` には最終 payload からレンダリングした `thread/new` コメントだけを渡します。

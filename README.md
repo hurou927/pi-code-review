@@ -40,16 +40,38 @@ pi-review /path/to/repo \
 主なオプション:
 
 - `-n, --parallel`: reviewer の最大同時実行数
-- `--config-root`: `perspectives.json` と prompt 群を読むディレクトリ
+- `--config-root`: `review-config.yaml` を読むディレクトリ
 - `--perspectives`: 実行する観点 ID をカンマ区切りで指定
 - `--doc`: 設計書のローカルパスまたは URL を prompt に追加
 - `--base`: `git diff --merge-base <base> HEAD` の比較対象
 
-観点定義、check ID、共通 prompt は次の順で解決します。
+設定は単一ファイルの `review-config.yaml` を推奨します。解決順は次の通りです。
 
 1. `--config-root` または `PI_REVIEW_CONFIG_ROOT`
 2. レビュー対象 repo の `.pi-review/`
 3. この CLI に同梱された `.pi-review/`
+
+設定ディレクトリには次のような YAML を置きます。
+
+```yaml
+prompts:
+  review: |
+    reviewer 向け指示
+  merge: |
+    merge agent 向け指示
+  common: |
+    共通指示
+perspectives:
+  - id: correctness
+    title: 正確性
+    runs: 1
+    prompt: 重点観点
+    checks:
+      - id: correctness-behavior
+        title: 挙動が壊れていないか
+```
+
+既存の `perspectives.json` + `*.md` 分割形式も引き続き読めますが、新規作成は YAML 1 ファイル前提に寄せています。
 
 ## Output
 

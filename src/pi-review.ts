@@ -28,6 +28,7 @@ import { createMergeStructuredTool, createReviewerStructuredTool } from "./lib/s
 import {
   REVIEW_TOOLS,
   type PerspectiveDefinition,
+  type ReviewConfiguration,
   type ReviewDocument,
   type ReviewPayload,
   type ReviewerResult,
@@ -83,7 +84,7 @@ async function runWithConcurrency<T, TResult>(
 async function runReviewer(params: {
   task: ReviewerTask;
   repoRoot: string;
-  reviewRoot: string;
+  reviewConfig: ReviewConfiguration;
   model: any;
   authStorage: AuthStorage;
   modelRegistry: ModelRegistry;
@@ -95,7 +96,7 @@ async function runReviewer(params: {
   const {
     task,
     repoRoot,
-    reviewRoot,
+    reviewConfig,
     model,
     authStorage,
     modelRegistry,
@@ -107,7 +108,7 @@ async function runReviewer(params: {
   const sessionLabel = sessionLabelForTask(task);
   const schema = buildReviewPayloadSchema([task.perspective]);
   const prompt = buildReviewerPrompt({
-    reviewRoot,
+    promptTemplates: reviewConfig.prompts,
     reviewerId: task.reviewerId,
     perspective: task.perspective,
     baseRef,
@@ -152,7 +153,7 @@ async function runReviewer(params: {
 
 async function runMergeAgent(params: {
   repoRoot: string;
-  reviewRoot: string;
+  reviewConfig: ReviewConfiguration;
   outputDir: string;
   model: any;
   authStorage: AuthStorage;
@@ -164,7 +165,7 @@ async function runMergeAgent(params: {
 }): Promise<ReviewPayload> {
   const {
     repoRoot,
-    reviewRoot,
+    reviewConfig,
     outputDir,
     model,
     authStorage,
@@ -177,7 +178,7 @@ async function runMergeAgent(params: {
 
   const schema = buildReviewPayloadSchema(perspectives);
   const prompt = buildMergePrompt({
-    reviewRoot,
+    promptTemplates: reviewConfig.prompts,
     reviewerResults,
     perspectives,
     document,
@@ -265,7 +266,7 @@ async function main(): Promise<void> {
     runReviewer({
       task,
       repoRoot,
-      reviewRoot,
+      reviewConfig,
       model: reviewerModel,
       authStorage,
       modelRegistry,
@@ -326,7 +327,7 @@ async function main(): Promise<void> {
     stepLog("merge", "starting merge agent");
     mergedPayload = await runMergeAgent({
       repoRoot,
-      reviewRoot,
+      reviewConfig,
       outputDir,
       model: mergeModel,
       authStorage,

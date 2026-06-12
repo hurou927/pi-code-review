@@ -27,7 +27,7 @@ export function parseArgs(argv: string[]): CliOptions {
     .option("--tmp-dir <path>", "temp root for outputs", defaultTmpRoot)
     .option(
       "--config-root <path>",
-      "directory containing perspectives.json and prompt templates",
+      "directory containing review-config.yaml or legacy review files",
       defaultConfigRoot,
     )
     .option(
@@ -57,13 +57,13 @@ export function parseArgs(argv: string[]): CliOptions {
   const parsed = program.opts<{
     parallel: number;
     base: string;
-      model: string;
-      mergeModel: string;
-      tmpDir: string;
-      configRoot?: string;
-      perspectives: string;
-      doc?: string;
-    }>();
+    model: string;
+    mergeModel: string;
+    tmpDir: string;
+    configRoot?: string;
+    perspectives: string;
+    doc?: string;
+  }>();
   const [repoPath] = program.processedArgs as [string | undefined];
 
   const options: CliOptions = {

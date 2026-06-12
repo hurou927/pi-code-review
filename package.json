@@ -14,7 +14,8 @@
     "@mariozechner/pi-ai": "^0.71.0",
     "@mariozechner/pi-coding-agent": "^0.71.0",
     "commander": "^14.0.1",
-    "typebox": "^1.0.55"
+    "typebox": "^1.0.55",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",

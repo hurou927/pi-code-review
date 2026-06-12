@@ -58,7 +58,14 @@ export interface PerspectiveDefinition {
   checks: CheckDefinition[];
 }
 
+export interface ReviewPromptTemplates {
+  review: string;
+  merge: string;
+  common: string;
+}
+
 export interface ReviewConfiguration {
+  prompts: ReviewPromptTemplates;
   perspectives: PerspectiveDefinition[];
 }
 

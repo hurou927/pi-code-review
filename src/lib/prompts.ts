@@ -1,10 +1,10 @@
 import type {
   PerspectiveDefinition,
+  ReviewPromptTemplates,
   ReviewDocument,
   ReviewPayload,
   ReviewerResult,
 } from "./types.js";
-import { readPromptTemplate } from "./review-config.js";
 
 function renderDocumentContext(document: ReviewDocument | undefined): string | null {
   if (!document) {
@@ -35,21 +35,21 @@ function renderChecks(perspective: PerspectiveDefinition): string {
 }
 
 export function buildReviewerPrompt(params: {
-  reviewRoot: string;
+  promptTemplates: ReviewPromptTemplates;
   reviewerId: number;
   perspective: PerspectiveDefinition;
   baseRef: string;
   document?: ReviewDocument;
   outputDir: string;
 }): string {
-  const { reviewRoot, reviewerId, perspective, baseRef, document, outputDir } = params;
+  const { promptTemplates, reviewerId, perspective, baseRef, document, outputDir } = params;
   const sections = [
     `reviewer id: reviewer-${reviewerId}`,
     `観点: ${perspective.id} (${perspective.title})`,
     `出力ディレクトリ: ${outputDir}`,
     `base ref: ${baseRef}`,
-    readPromptTemplate(reviewRoot, "review-prompt.md"),
-    readPromptTemplate(reviewRoot, "common-prompt.md"),
+    promptTemplates.review,
+    promptTemplates.common,
     [
       "この観点で必ず埋める check:",
       renderChecks(perspective),
@@ -67,13 +67,13 @@ export function buildReviewerPrompt(params: {
 }
 
 export function buildMergePrompt(params: {
-  reviewRoot: string;
+  promptTemplates: ReviewPromptTemplates;
   reviewerResults: ReviewerResult[];
   perspectives: PerspectiveDefinition[];
   document?: ReviewDocument;
   outputDir: string;
 }): string {
-  const { reviewRoot, reviewerResults, perspectives, document, outputDir } = params;
+  const { promptTemplates, reviewerResults, perspectives, document, outputDir } = params;
   const reviewerOutputs = reviewerResults.map((result) =>
     [
       `## ${result.perspectiveId} run ${result.runIndex}`,
@@ -91,8 +91,8 @@ export function buildMergePrompt(params: {
   const sections = [
     `merge output dir: ${outputDir}`,
     `対象観点: ${perspectives.map((perspective) => perspective.id).join(", ")}`,
-    readPromptTemplate(reviewRoot, "merge-prompt.md"),
-    readPromptTemplate(reviewRoot, "common-prompt.md"),
+    promptTemplates.merge,
+    promptTemplates.common,
     ["統合対象の check 一覧:", ...activeChecks].join("\n\n"),
     renderDocumentContext(document),
     "# reviewer outputs\n\n" + reviewerOutputs.join("\n\n"),

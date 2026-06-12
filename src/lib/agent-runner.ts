@@ -9,6 +9,27 @@ import {
 import { sessionLog } from "./logging.js";
 import type { AgentRunResult, DebugWriter, ReviewPayload } from "./types.js";
 
+const PRIORITY_KEYS = ["command", "file_path", "path", "pattern", "query", "glob"];
+
+function formatToolArgs(args: unknown): string {
+  if (!args || typeof args !== "object") return "";
+  const obj = args as Record<string, unknown>;
+  for (const key of PRIORITY_KEYS) {
+    if (key in obj && typeof obj[key] === "string") {
+      const val = obj[key] as string;
+      const truncated = val.length > 60 ? `${val.slice(0, 57)}...` : val;
+      return `(${key}: ${truncated})`;
+    }
+  }
+  const firstKey = Object.keys(obj)[0];
+  if (firstKey && typeof obj[firstKey] === "string") {
+    const val = obj[firstKey] as string;
+    const truncated = val.length > 60 ? `${val.slice(0, 57)}...` : val;
+    return `(${firstKey}: ${truncated})`;
+  }
+  return "";
+}
+
 export async function runAgentSession(params: {
   sessionLabel: string;
   cwd: string;
@@ -72,15 +93,13 @@ export async function runAgentSession(params: {
       case "turn_start":
         sessionLog(sessionLabel, "turn started");
         break;
-      case "turn_end":
-        sessionLog(sessionLabel, "turn finished");
-        break;
-      case "tool_execution_start":
+      case "tool_execution_start": {
         sawToolExecution = true;
-        sessionLog(sessionLabel, `tool start: ${event.toolName}`);
+        const argSummary = formatToolArgs(event.args);
+        sessionLog(sessionLabel, `tool: ${event.toolName}${argSummary ? ` ${argSummary}` : ""}`);
         break;
+      }
       case "tool_execution_end":
-        sessionLog(sessionLabel, `tool end: ${event.toolName} (${event.isError ? "error" : "ok"})`);
         if (!event.isError && structuredToolName && event.toolName === structuredToolName) {
           structuredPayload = event.result?.details as ReviewPayload | undefined;
         }

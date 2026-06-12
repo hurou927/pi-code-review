@@ -8,7 +8,13 @@ import type {
   ReviewDocument,
 } from "./types.js";
 
-const REVIEW_ROOT = fileURLToPath(new URL("../../.pi-review/", import.meta.url));
+const BUNDLED_REVIEW_ROOT = fileURLToPath(new URL("../../.pi-review/", import.meta.url));
+const REQUIRED_REVIEW_FILES = [
+  "perspectives.json",
+  "review-prompt.md",
+  "merge-prompt.md",
+  "common-prompt.md",
+] as const;
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -66,16 +72,62 @@ function normalizePerspective(input: unknown): PerspectiveDefinition {
   };
 }
 
-export function getReviewRoot(): string {
-  return REVIEW_ROOT;
+function isDirectory(filePath: string): boolean {
+  try {
+    return statSync(filePath).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
-export function readPromptTemplate(name: string): string {
-  return readFileSync(path.join(REVIEW_ROOT, name), "utf8").trim();
+function isFile(filePath: string): boolean {
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
 }
 
-export function loadReviewConfiguration(): ReviewConfiguration {
-  const raw = JSON.parse(readFileSync(path.join(REVIEW_ROOT, "perspectives.json"), "utf8")) as unknown;
+function hasRequiredReviewFiles(reviewRoot: string): boolean {
+  return REQUIRED_REVIEW_FILES.every((name) => isFile(path.join(reviewRoot, name)));
+}
+
+export function getBundledReviewRoot(): string {
+  return BUNDLED_REVIEW_ROOT;
+}
+
+export function resolveReviewRoot(params: {
+  configRoot?: string;
+  repoRoot: string;
+}): string {
+  const { configRoot, repoRoot } = params;
+
+  if (configRoot) {
+    if (!isDirectory(configRoot)) {
+      throw new Error(`Config root is not a directory: ${configRoot}`);
+    }
+    if (!hasRequiredReviewFiles(configRoot)) {
+      throw new Error(
+        `Config root is missing required files: ${configRoot} (${REQUIRED_REVIEW_FILES.join(", ")})`,
+      );
+    }
+    return configRoot;
+  }
+
+  const repoLocalRoot = path.join(repoRoot, ".pi-review");
+  if (isDirectory(repoLocalRoot) && hasRequiredReviewFiles(repoLocalRoot)) {
+    return repoLocalRoot;
+  }
+
+  return BUNDLED_REVIEW_ROOT;
+}
+
+export function readPromptTemplate(reviewRoot: string, name: string): string {
+  return readFileSync(path.join(reviewRoot, name), "utf8").trim();
+}
+
+export function loadReviewConfiguration(reviewRoot: string): ReviewConfiguration {
+  const raw = JSON.parse(readFileSync(path.join(reviewRoot, "perspectives.json"), "utf8")) as unknown;
   const record = expectObject(raw, "Review configuration");
   if (!Array.isArray(record.perspectives) || record.perspectives.length === 0) {
     throw new Error("Review configuration must contain a non-empty perspectives array");

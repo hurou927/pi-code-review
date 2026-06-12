@@ -17,6 +17,7 @@ import { createDifitCommandArtifacts, writeJson, writeText } from "./lib/files.j
 import { createDebugWriter, log, stepLog } from "./lib/logging.js";
 import { buildMergePrompt, buildReviewerPrompt, summarizeMergeInput } from "./lib/prompts.js";
 import {
+  resolveReviewRoot,
   loadReviewConfiguration,
   loadReviewDocument,
   resolvePerspectives,
@@ -82,6 +83,7 @@ async function runWithConcurrency<T, TResult>(
 async function runReviewer(params: {
   task: ReviewerTask;
   repoRoot: string;
+  reviewRoot: string;
   model: any;
   authStorage: AuthStorage;
   modelRegistry: ModelRegistry;
@@ -90,10 +92,22 @@ async function runReviewer(params: {
   debugWriter: ReturnType<typeof createDebugWriter>;
   document?: ReviewDocument;
 }): Promise<ReviewerResult> {
-  const { task, repoRoot, model, authStorage, modelRegistry, outputDir, baseRef, debugWriter, document } = params;
+  const {
+    task,
+    repoRoot,
+    reviewRoot,
+    model,
+    authStorage,
+    modelRegistry,
+    outputDir,
+    baseRef,
+    debugWriter,
+    document,
+  } = params;
   const sessionLabel = sessionLabelForTask(task);
   const schema = buildReviewPayloadSchema([task.perspective]);
   const prompt = buildReviewerPrompt({
+    reviewRoot,
     reviewerId: task.reviewerId,
     perspective: task.perspective,
     baseRef,
@@ -138,6 +152,7 @@ async function runReviewer(params: {
 
 async function runMergeAgent(params: {
   repoRoot: string;
+  reviewRoot: string;
   outputDir: string;
   model: any;
   authStorage: AuthStorage;
@@ -149,6 +164,7 @@ async function runMergeAgent(params: {
 }): Promise<ReviewPayload> {
   const {
     repoRoot,
+    reviewRoot,
     outputDir,
     model,
     authStorage,
@@ -161,6 +177,7 @@ async function runMergeAgent(params: {
 
   const schema = buildReviewPayloadSchema(perspectives);
   const prompt = buildMergePrompt({
+    reviewRoot,
     reviewerResults,
     perspectives,
     document,
@@ -198,13 +215,18 @@ async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const targetCwd = getTargetCwd(options.repoPath);
   const repoRoot = ensureGitRepository(targetCwd);
+  const reviewRoot = resolveReviewRoot({
+    configRoot: options.configRoot,
+    repoRoot,
+  });
   const outputDir = createOutputDir(options.tmpRoot, repoRoot);
   const debugWriter = createDebugWriter();
-  const reviewConfig = loadReviewConfiguration();
+  const reviewConfig = loadReviewConfiguration(reviewRoot);
   const activePerspectives = resolvePerspectives(reviewConfig, options.perspectives);
   const document = loadReviewDocument(options.docPathOrUrl);
 
   log(`repo root: ${repoRoot}`);
+  log(`config root: ${reviewRoot}`);
   log(`base ref: ${options.baseRef}`);
   log(`concurrency limit: ${options.parallel}`);
   log(`perspectives: ${activePerspectives.map((perspective) => `${perspective.id}x${perspective.runs}`).join(", ")}`);
@@ -243,6 +265,7 @@ async function main(): Promise<void> {
     runReviewer({
       task,
       repoRoot,
+      reviewRoot,
       model: reviewerModel,
       authStorage,
       modelRegistry,
@@ -303,6 +326,7 @@ async function main(): Promise<void> {
     stepLog("merge", "starting merge agent");
     mergedPayload = await runMergeAgent({
       repoRoot,
+      reviewRoot,
       outputDir,
       model: mergeModel,
       authStorage,
@@ -325,6 +349,7 @@ async function main(): Promise<void> {
   const artifacts = createDifitCommandArtifacts(repoRoot, outputDir, mergedComments, options.baseRef);
   writeJson(`${outputDir}/metadata.json`, {
     repoRoot,
+    configRoot: reviewRoot,
     baseRef: options.baseRef,
     reviewerModel: `${reviewerModel.provider}/${reviewerModel.id}`,
     mergeModel: `${mergeModel.provider}/${mergeModel.id}`,

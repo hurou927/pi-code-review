@@ -35,20 +35,21 @@ function renderChecks(perspective: PerspectiveDefinition): string {
 }
 
 export function buildReviewerPrompt(params: {
+  reviewRoot: string;
   reviewerId: number;
   perspective: PerspectiveDefinition;
   baseRef: string;
   document?: ReviewDocument;
   outputDir: string;
 }): string {
-  const { reviewerId, perspective, baseRef, document, outputDir } = params;
+  const { reviewRoot, reviewerId, perspective, baseRef, document, outputDir } = params;
   const sections = [
     `reviewer id: reviewer-${reviewerId}`,
     `観点: ${perspective.id} (${perspective.title})`,
     `出力ディレクトリ: ${outputDir}`,
     `base ref: ${baseRef}`,
-    readPromptTemplate("review-prompt.md"),
-    readPromptTemplate("common-prompt.md"),
+    readPromptTemplate(reviewRoot, "review-prompt.md"),
+    readPromptTemplate(reviewRoot, "common-prompt.md"),
     [
       "この観点で必ず埋める check:",
       renderChecks(perspective),
@@ -66,12 +67,13 @@ export function buildReviewerPrompt(params: {
 }
 
 export function buildMergePrompt(params: {
+  reviewRoot: string;
   reviewerResults: ReviewerResult[];
   perspectives: PerspectiveDefinition[];
   document?: ReviewDocument;
   outputDir: string;
 }): string {
-  const { reviewerResults, perspectives, document, outputDir } = params;
+  const { reviewRoot, reviewerResults, perspectives, document, outputDir } = params;
   const reviewerOutputs = reviewerResults.map((result) =>
     [
       `## ${result.perspectiveId} run ${result.runIndex}`,
@@ -89,8 +91,8 @@ export function buildMergePrompt(params: {
   const sections = [
     `merge output dir: ${outputDir}`,
     `対象観点: ${perspectives.map((perspective) => perspective.id).join(", ")}`,
-    readPromptTemplate("merge-prompt.md"),
-    readPromptTemplate("common-prompt.md"),
+    readPromptTemplate(reviewRoot, "merge-prompt.md"),
+    readPromptTemplate(reviewRoot, "common-prompt.md"),
     ["統合対象の check 一覧:", ...activeChecks].join("\n\n"),
     renderDocumentContext(document),
     "# reviewer outputs\n\n" + reviewerOutputs.join("\n\n"),

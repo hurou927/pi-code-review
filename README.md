@@ -28,6 +28,7 @@ pi-review /path/to/your/git/repo
 
 ```bash
 pi-review /path/to/repo \
+  --config-root /path/to/shared-review-config \
   --base main \
   -n 4 \
   --perspectives correctness,testing \
@@ -39,11 +40,16 @@ pi-review /path/to/repo \
 主なオプション:
 
 - `-n, --parallel`: reviewer の最大同時実行数
+- `--config-root`: `perspectives.json` と prompt 群を読むディレクトリ
 - `--perspectives`: 実行する観点 ID をカンマ区切りで指定
 - `--doc`: 設計書のローカルパスまたは URL を prompt に追加
 - `--base`: `git diff --merge-base <base> HEAD` の比較対象
 
-観点定義、check ID、共通 prompt は `.pi-review/` 配下で管理します。
+観点定義、check ID、共通 prompt は次の順で解決します。
+
+1. `--config-root` または `PI_REVIEW_CONFIG_ROOT`
+2. レビュー対象 repo の `.pi-review/`
+3. この CLI に同梱された `.pi-review/`
 
 ## Output
 

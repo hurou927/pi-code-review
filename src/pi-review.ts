@@ -17,7 +17,7 @@ import { createDifitCommandArtifacts, writeJson, writeText } from "./lib/files.j
 import { createDebugWriter, log, stepLog } from "./lib/logging.js";
 import { buildMergePrompt, buildReviewerPrompt, summarizeMergeInput } from "./lib/prompts.js";
 import {
-  resolveReviewRoot,
+  resolveReviewConfigFile,
   loadReviewConfiguration,
   loadReviewDocument,
   resolvePerspectives,
@@ -216,18 +216,18 @@ async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const targetCwd = getTargetCwd(options.repoPath);
   const repoRoot = ensureGitRepository(targetCwd);
-  const reviewRoot = resolveReviewRoot({
-    configRoot: options.configRoot,
+  const reviewConfigFile = resolveReviewConfigFile({
+    configFile: options.configFile,
     repoRoot,
   });
   const outputDir = createOutputDir(options.tmpRoot, repoRoot);
   const debugWriter = createDebugWriter();
-  const reviewConfig = loadReviewConfiguration(reviewRoot);
+  const reviewConfig = loadReviewConfiguration(reviewConfigFile);
   const activePerspectives = resolvePerspectives(reviewConfig, options.perspectives);
   const document = loadReviewDocument(options.docPathOrUrl);
 
   log(`repo root: ${repoRoot}`);
-  log(`config root: ${reviewRoot}`);
+  log(`config file: ${reviewConfigFile}`);
   log(`base ref: ${options.baseRef}`);
   log(`concurrency limit: ${options.parallel}`);
   log(`perspectives: ${activePerspectives.map((perspective) => `${perspective.id}x${perspective.runs}`).join(", ")}`);
@@ -350,7 +350,7 @@ async function main(): Promise<void> {
   const artifacts = createDifitCommandArtifacts(repoRoot, outputDir, mergedComments, options.baseRef);
   writeJson(`${outputDir}/metadata.json`, {
     repoRoot,
-    configRoot: reviewRoot,
+    configFile: reviewConfigFile,
     baseRef: options.baseRef,
     reviewerModel: `${reviewerModel.provider}/${reviewerModel.id}`,
     mergeModel: `${mergeModel.provider}/${mergeModel.id}`,

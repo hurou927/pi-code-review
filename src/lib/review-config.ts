@@ -11,13 +11,7 @@ import type {
 } from "./types.js";
 
 const BUNDLED_REVIEW_ROOT = fileURLToPath(new URL("../../.pi-review/", import.meta.url));
-const YAML_REVIEW_FILES = ["review-config.yaml", "review-config.yml"] as const;
-const LEGACY_REVIEW_FILES = [
-  "perspectives.json",
-  "review-prompt.md",
-  "merge-prompt.md",
-  "common-prompt.md",
-] as const;
+const DEFAULT_CONFIG_FILE_NAME = "review-config.yaml";
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -75,14 +69,6 @@ function normalizePerspective(input: unknown): PerspectiveDefinition {
   };
 }
 
-function isDirectory(filePath: string): boolean {
-  try {
-    return statSync(filePath).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 function isFile(filePath: string): boolean {
   try {
     return statSync(filePath).isFile();
@@ -91,52 +77,29 @@ function isFile(filePath: string): boolean {
   }
 }
 
-function findYamlConfigPath(reviewRoot: string): string | undefined {
-  for (const name of YAML_REVIEW_FILES) {
-    const filePath = path.join(reviewRoot, name);
-    if (isFile(filePath)) {
-      return filePath;
-    }
-  }
-  return undefined;
+export function getBundledReviewConfigFile(): string {
+  return path.join(BUNDLED_REVIEW_ROOT, DEFAULT_CONFIG_FILE_NAME);
 }
 
-function hasLegacyReviewFiles(reviewRoot: string): boolean {
-  return LEGACY_REVIEW_FILES.every((name) => isFile(path.join(reviewRoot, name)));
-}
-
-function hasSupportedReviewConfig(reviewRoot: string): boolean {
-  return Boolean(findYamlConfigPath(reviewRoot) || hasLegacyReviewFiles(reviewRoot));
-}
-
-export function getBundledReviewRoot(): string {
-  return BUNDLED_REVIEW_ROOT;
-}
-
-export function resolveReviewRoot(params: {
-  configRoot?: string;
+export function resolveReviewConfigFile(params: {
+  configFile?: string;
   repoRoot: string;
 }): string {
-  const { configRoot, repoRoot } = params;
+  const { configFile, repoRoot } = params;
 
-  if (configRoot) {
-    if (!isDirectory(configRoot)) {
-      throw new Error(`Config root is not a directory: ${configRoot}`);
+  if (configFile) {
+    if (!isFile(configFile)) {
+      throw new Error(`Config file is not a readable file: ${configFile}`);
     }
-    if (!hasSupportedReviewConfig(configRoot)) {
-      throw new Error(
-        `Config root must contain review-config.yaml or legacy review files: ${configRoot}`,
-      );
-    }
-    return configRoot;
+    return configFile;
   }
 
-  const repoLocalRoot = path.join(repoRoot, ".pi-review");
-  if (isDirectory(repoLocalRoot) && hasSupportedReviewConfig(repoLocalRoot)) {
-    return repoLocalRoot;
+  const repoLocalConfigFile = path.join(repoRoot, ".pi-review", DEFAULT_CONFIG_FILE_NAME);
+  if (isFile(repoLocalConfigFile)) {
+    return repoLocalConfigFile;
   }
 
-  return BUNDLED_REVIEW_ROOT;
+  return getBundledReviewConfigFile();
 }
 
 function normalizePromptTemplates(input: unknown): ReviewPromptTemplates {
@@ -173,41 +136,18 @@ function normalizePerspectives(input: unknown): PerspectiveDefinition[] {
   return perspectives;
 }
 
-function loadYamlReviewConfiguration(reviewRoot: string, configPath: string): ReviewConfiguration {
-  const raw = parseYaml(readFileSync(configPath, "utf8")) as unknown;
-  const record = expectObject(raw, `Review configuration (${configPath})`);
+export function loadReviewConfiguration(configFile: string): ReviewConfiguration {
+  if (!isFile(configFile)) {
+    throw new Error(`Review config file not found: ${configFile}`);
+  }
+
+  const raw = parseYaml(readFileSync(configFile, "utf8")) as unknown;
+  const record = expectObject(raw, `Review configuration (${configFile})`);
 
   return {
     prompts: normalizePromptTemplates(record.prompts),
     perspectives: normalizePerspectives(record.perspectives),
   };
-}
-
-function loadLegacyReviewConfiguration(reviewRoot: string): ReviewConfiguration {
-  const raw = JSON.parse(readFileSync(path.join(reviewRoot, "perspectives.json"), "utf8")) as unknown;
-  const record = expectObject(raw, "Review configuration");
-
-  return {
-    prompts: {
-      review: readFileSync(path.join(reviewRoot, "review-prompt.md"), "utf8").trim(),
-      merge: readFileSync(path.join(reviewRoot, "merge-prompt.md"), "utf8").trim(),
-      common: readFileSync(path.join(reviewRoot, "common-prompt.md"), "utf8").trim(),
-    },
-    perspectives: normalizePerspectives(record.perspectives),
-  };
-}
-
-export function loadReviewConfiguration(reviewRoot: string): ReviewConfiguration {
-  const yamlConfigPath = findYamlConfigPath(reviewRoot);
-  if (yamlConfigPath) {
-    return loadYamlReviewConfiguration(reviewRoot, yamlConfigPath);
-  }
-
-  if (hasLegacyReviewFiles(reviewRoot)) {
-    return loadLegacyReviewConfiguration(reviewRoot);
-  }
-
-  throw new Error(`No supported review configuration found in: ${reviewRoot}`);
 }
 
 export function resolvePerspectives(

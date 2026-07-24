@@ -77,7 +77,7 @@ export interface ReviewDocument {
 
 export interface CliOptions {
   repoPath?: string;
-  configRoot?: string;
+  configFile?: string;
   parallel: number;
   baseRef: string;
   modelId: string;

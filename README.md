@@ -11,7 +11,7 @@ export OPENAI_API_KEY=sk-...
 
 ## Usage
 
-デフォルトでは `.pi-review/perspectives.json` に定義した観点をすべて実行し、`-n/--parallel` で同時実行数だけを制御します。
+デフォルトでは `.pi-review/review-config.yaml` に定義した観点をすべて実行し、`-n/--parallel` で同時実行数だけを制御します。
 
 ```bash
 npm run review -- /path/to/your/git/repo
@@ -28,7 +28,7 @@ pi-review /path/to/your/git/repo
 
 ```bash
 pi-review /path/to/repo \
-  --config-root /path/to/shared-review-config \
+  --config-file /path/to/shared-review-config/review-config.yaml \
   --base main \
   -n 4 \
   --perspectives correctness,testing \
@@ -40,18 +40,18 @@ pi-review /path/to/repo \
 主なオプション:
 
 - `-n, --parallel`: reviewer の最大同時実行数
-- `--config-root`: `review-config.yaml` を読むディレクトリ
+- `--config-file`: 読み込む `review-config.yaml` のパス
 - `--perspectives`: 実行する観点 ID をカンマ区切りで指定
 - `--doc`: 設計書のローカルパスまたは URL を prompt に追加
 - `--base`: `git diff --merge-base <base> HEAD` の比較対象
 
-設定は単一ファイルの `review-config.yaml` を推奨します。解決順は次の通りです。
+設定は単一ファイルの `review-config.yaml` のみを使います。解決順は次の通りです。
 
-1. `--config-root` または `PI_REVIEW_CONFIG_ROOT`
-2. レビュー対象 repo の `.pi-review/`
-3. この CLI に同梱された `.pi-review/`
+1. `--config-file` または `PI_REVIEW_CONFIG_FILE`
+2. レビュー対象 repo の `.pi-review/review-config.yaml`
+3. この CLI に同梱された `.pi-review/review-config.yaml`
 
-設定ディレクトリには次のような YAML を置きます。
+設定ファイルは次のような YAML です。
 
 ```yaml
 prompts:
@@ -70,8 +70,6 @@ perspectives:
       - id: correctness-behavior
         title: 挙動が壊れていないか
 ```
-
-既存の `perspectives.json` + `*.md` 分割形式も引き続き読めますが、新規作成は YAML 1 ファイル前提に寄せています。
 
 ## Output
 

@@ -9,7 +9,7 @@ export function parseArgs(argv: string[]): CliOptions {
   const defaultMergeModelId = process.env.PI_REVIEW_MERGE_MODEL ?? defaultModelId;
   const defaultTmpRoot = process.env.PI_REVIEW_TMP_ROOT ?? path.join(os.tmpdir(), "pi-review");
   const defaultPerspectives = process.env.PI_REVIEW_PERSPECTIVES ?? "";
-  const defaultConfigRoot = process.env.PI_REVIEW_CONFIG_ROOT?.trim() || undefined;
+  const defaultConfigFile = process.env.PI_REVIEW_CONFIG_FILE?.trim() || undefined;
 
   const program = new Command();
   program
@@ -26,9 +26,9 @@ export function parseArgs(argv: string[]): CliOptions {
     .option("--merge-model <id>", "OpenAI model id for the merge agent", defaultMergeModelId)
     .option("--tmp-dir <path>", "temp root for outputs", defaultTmpRoot)
     .option(
-      "--config-root <path>",
-      "directory containing review-config.yaml or legacy review files",
-      defaultConfigRoot,
+      "--config-file <path>",
+      "path to review-config.yaml",
+      defaultConfigFile,
     )
     .option(
       "--perspectives <ids>",
@@ -46,7 +46,7 @@ export function parseArgs(argv: string[]): CliOptions {
         "  PI_REVIEW_MODEL           Default reviewer model override",
         "  PI_REVIEW_MERGE_MODEL     Default merge model override",
         "  PI_REVIEW_TMP_ROOT        Default temp output root",
-        "  PI_REVIEW_CONFIG_ROOT     Review config directory override",
+        "  PI_REVIEW_CONFIG_FILE     Review config file override",
         "  PI_REVIEW_PERSPECTIVES    Default perspective id list (comma-separated)",
         "  PI_REVIEW_DEBUG_LOG       Optional compact JSONL debug log path",
         "  PI_REVIEW_DEBUG_RAW=1     Write raw event payloads instead of compact summaries",
@@ -60,7 +60,7 @@ export function parseArgs(argv: string[]): CliOptions {
     model: string;
     mergeModel: string;
     tmpDir: string;
-    configRoot?: string;
+    configFile?: string;
     perspectives: string;
     doc?: string;
   }>();
@@ -73,7 +73,7 @@ export function parseArgs(argv: string[]): CliOptions {
     modelId: parsed.model,
     mergeModelId: parsed.mergeModel,
     tmpRoot: path.resolve(parsed.tmpDir),
-    configRoot: parsed.configRoot?.trim() ? path.resolve(parsed.configRoot) : undefined,
+    configFile: parsed.configFile?.trim() ? path.resolve(parsed.configFile) : undefined,
     perspectives: parsed.perspectives
       .split(",")
       .map((value) => value.trim())

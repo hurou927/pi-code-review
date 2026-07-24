@@ -1,11 +1,10 @@
-import type { Model } from "@mariozechner/pi-ai";
+import type { Model } from "@earendil-works/pi-ai";
 import {
-  AuthStorage,
   createAgentSession,
+  ModelRuntime,
   type ToolDefinition,
-  ModelRegistry,
   SessionManager,
-} from "@mariozechner/pi-coding-agent";
+} from "@earendil-works/pi-coding-agent";
 import { sessionLog } from "./logging.js";
 import type { AgentRunResult, DebugWriter, ReviewPayload } from "./types.js";
 
@@ -34,8 +33,7 @@ export async function runAgentSession(params: {
   sessionLabel: string;
   cwd: string;
   model: Model<any>;
-  authStorage: AuthStorage;
-  modelRegistry: ModelRegistry;
+  modelRuntime: ModelRuntime;
   prompt: string;
   tools: string[];
   requireToolUse: boolean;
@@ -48,8 +46,7 @@ export async function runAgentSession(params: {
     sessionLabel,
     cwd,
     model,
-    authStorage,
-    modelRegistry,
+    modelRuntime,
     prompt,
     tools,
     requireToolUse,
@@ -63,8 +60,7 @@ export async function runAgentSession(params: {
   const { session } = await createAgentSession({
     cwd,
     model,
-    authStorage,
-    modelRegistry,
+    modelRuntime,
     sessionManager: SessionManager.inMemory(cwd),
     tools,
     customTools,

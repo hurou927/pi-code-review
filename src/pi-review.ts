@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { AuthStorage, ModelRegistry } from "@mariozechner/pi-coding-agent";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { runAgentSession } from "./lib/agent-runner.js";
 import { parseArgs } from "./lib/cli.js";
 import {
@@ -86,8 +86,7 @@ async function runReviewer(params: {
   repoRoot: string;
   reviewConfig: ReviewConfiguration;
   model: any;
-  authStorage: AuthStorage;
-  modelRegistry: ModelRegistry;
+  modelRuntime: ModelRuntime;
   outputDir: string;
   baseRef: string;
   debugWriter: ReturnType<typeof createDebugWriter>;
@@ -98,8 +97,7 @@ async function runReviewer(params: {
     repoRoot,
     reviewConfig,
     model,
-    authStorage,
-    modelRegistry,
+    modelRuntime,
     outputDir,
     baseRef,
     debugWriter,
@@ -120,8 +118,7 @@ async function runReviewer(params: {
     sessionLabel,
     cwd: repoRoot,
     model,
-    authStorage,
-    modelRegistry,
+    modelRuntime,
     prompt,
     tools: [...REVIEW_TOOLS, "emit_review_payload"],
     requireToolUse: true,
@@ -156,8 +153,7 @@ async function runMergeAgent(params: {
   reviewConfig: ReviewConfiguration;
   outputDir: string;
   model: any;
-  authStorage: AuthStorage;
-  modelRegistry: ModelRegistry;
+  modelRuntime: ModelRuntime;
   reviewerResults: ReviewerResult[];
   perspectives: PerspectiveDefinition[];
   debugWriter: ReturnType<typeof createDebugWriter>;
@@ -168,8 +164,7 @@ async function runMergeAgent(params: {
     reviewConfig,
     outputDir,
     model,
-    authStorage,
-    modelRegistry,
+    modelRuntime,
     reviewerResults,
     perspectives,
     debugWriter,
@@ -188,8 +183,7 @@ async function runMergeAgent(params: {
     sessionLabel: "merge",
     cwd: repoRoot,
     model,
-    authStorage,
-    modelRegistry,
+    modelRuntime,
     prompt,
     tools: ["emit_merged_payload"],
     requireToolUse: false,
@@ -236,11 +230,10 @@ async function main(): Promise<void> {
     log(`doc context: ${document.label}`);
   }
 
-  stepLog("init", "initializing auth and model registry");
-  const authStorage = AuthStorage.create();
-  const modelRegistry = ModelRegistry.create(authStorage);
-  const reviewerModel = resolveOpenAIModel(modelRegistry, options.modelId);
-  const mergeModel = resolveOpenAIModel(modelRegistry, options.mergeModelId);
+  stepLog("init", "initializing model runtime");
+  const modelRuntime = await ModelRuntime.create();
+  const reviewerModel = resolveOpenAIModel(modelRuntime, options.modelId);
+  const mergeModel = resolveOpenAIModel(modelRuntime, options.mergeModelId);
 
   log(`reviewer model: ${reviewerModel.provider}/${reviewerModel.id}`);
   log(`merge model: ${mergeModel.provider}/${mergeModel.id}`);
@@ -268,8 +261,7 @@ async function main(): Promise<void> {
       repoRoot,
       reviewConfig,
       model: reviewerModel,
-      authStorage,
-      modelRegistry,
+      modelRuntime,
       outputDir,
       baseRef: options.baseRef,
       debugWriter,
@@ -330,8 +322,7 @@ async function main(): Promise<void> {
       reviewConfig,
       outputDir,
       model: mergeModel,
-      authStorage,
-      modelRegistry,
+      modelRuntime,
       reviewerResults,
       perspectives: activePerspectives,
       debugWriter,

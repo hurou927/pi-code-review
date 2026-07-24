@@ -3,8 +3,8 @@ import { mkdirSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { randomUUID } from "node:crypto";
-import type { Model } from "@mariozechner/pi-ai";
-import { ModelRegistry } from "@mariozechner/pi-coding-agent";
+import type { Model } from "@earendil-works/pi-ai";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
@@ -59,12 +59,12 @@ export function ensureGitRepository(cwd: string): string {
   }
 }
 
-export function resolveOpenAIModel(modelRegistry: ModelRegistry, modelId: string): Model<any> {
-  const model = modelRegistry.find("openai", modelId);
+export function resolveOpenAIModel(modelRuntime: ModelRuntime, modelId: string): Model<any> {
+  const model = modelRuntime.getModel("openai", modelId);
   if (!model) {
     throw new Error(`OpenAI model definition not found: ${modelId}`);
   }
-  if (!modelRegistry.hasConfiguredAuth(model)) {
+  if (!modelRuntime.hasConfiguredAuth("openai")) {
     throw new Error(`No configured auth for openai/${modelId}. Set OPENAI_API_KEY first.`);
   }
   return model;

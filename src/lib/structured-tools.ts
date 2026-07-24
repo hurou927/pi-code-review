@@ -1,4 +1,4 @@
-import { defineTool } from "@mariozechner/pi-coding-agent";
+import { defineTool } from "@earendil-works/pi-coding-agent";
 import type { TSchema } from "typebox";
 
 export function createReviewerStructuredTool(parameters: TSchema) {

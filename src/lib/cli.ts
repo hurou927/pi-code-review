@@ -5,7 +5,7 @@ import type { CliOptions } from "./types.js";
 
 export function parseArgs(argv: string[]): CliOptions {
   const defaultBaseRef = process.env.PI_REVIEW_BASE_REF ?? "main";
-  const defaultModelId = process.env.PI_REVIEW_MODEL ?? "gpt-5.4";
+  const defaultModelId = process.env.PI_REVIEW_MODEL ?? "gpt-5.6-terra";
   const defaultMergeModelId = process.env.PI_REVIEW_MERGE_MODEL ?? defaultModelId;
   const defaultTmpRoot = process.env.PI_REVIEW_TMP_ROOT ?? path.join(os.tmpdir(), "pi-review");
   const defaultPerspectives = process.env.PI_REVIEW_PERSPECTIVES ?? "";
